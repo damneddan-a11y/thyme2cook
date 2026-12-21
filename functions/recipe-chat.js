@@ -1,11 +1,12 @@
+import { verifyUser, reply } from '../lib/auth.js';
 // functions/recipe-chat.js
 // Cloudflare Pages Function — context-aware recipe assistant via Gemini
 
 export async function onRequestPost(context) {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Content-Type': 'application/json',
-  };
+  const headers = { 'Content-Type': 'application/json' };
+  if (!await verifyUser(context.request, context.env)) {
+    return reply({ error: 'Please sign in again to use this' }, 401);
+  }
 
   let recipe, messages;
   try {
@@ -88,7 +89,7 @@ Keep responses focused and practical. Use metric measurements. Do not use bullet
 
     if (!res.ok) {
       const err = await res.text();
-      return new Response(JSON.stringify({ error: 'Gemini API error', detail: err }), { status: 502, headers });
+      return new Response(JSON.stringify({ error: 'Gemini API error' }), { status: 502, headers });
     }
 
     const data = await res.json();
@@ -104,13 +105,6 @@ Keep responses focused and practical. Use metric measurements. Do not use bullet
     return new Response(JSON.stringify({ reply, truncated: finishedEarly }), { status: 200, headers });
 
   } catch (err) {
-    return new Response(JSON.stringify({ error: 'Internal error', detail: err.message }), { status: 500, headers });
+    return new Response(JSON.stringify({ error: 'Internal error' }), { status: 500, headers });
   }
-}
-
-export async function onRequestOptions() {
-  return new Response(null, {
-    status: 204,
-    headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' },
-  });
 }

@@ -1,11 +1,13 @@
+import { verifyUser, reply } from '../lib/auth.js';
+import { parseIngredient, toMetric, fahrenheitToCelsius, isoMinutes, formatMinutes, categoriesFor } from '../shared/recipe.js';
 // functions/scrape-recipe.js
 // Cloudflare Pages Function — scrapes JSON-LD recipe data directly from a URL
 
 export async function onRequestPost(context) {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Content-Type': 'application/json',
-  };
+  const headers = { 'Content-Type': 'application/json' };
+  if (!await verifyUser(context.request, context.env)) {
+    return reply({ error: 'Please sign in again to use this' }, 401);
+  }
 
   let url;
   try {
@@ -15,6 +17,8 @@ export async function onRequestPost(context) {
   }
 
   if (!url) return new Response(JSON.stringify({ error: 'url is required' }), { status: 400, headers });
+
+  if (!/^https?:\/\//i.test(url)) return reply({ error: 'Enter a web address starting with https://' }, 400);
 
   try {
     const res = await fetch(url, {
@@ -56,15 +60,16 @@ export async function onRequestPost(context) {
     }
 
     const recipe = {
-      title:       raw.name || 'Untitled Recipe',
+      title:       decode(raw.name || 'Untitled Recipe'),
       source:      extractDomain(url),
       sourceUrl:   url,
       image:       extractImage(raw.image),
-      description: raw.description || null,
-      prepTime:    formatDuration(raw.prepTime),
-      cookTime:    formatDuration(raw.cookTime || raw.totalTime),
+      description: raw.description ? decode(raw.description) : null,
+      prepTime:    formatMinutes(isoMinutes(raw.prepTime)),
+      cookTime:    formatMinutes(isoMinutes(raw.cookTime) || isoMinutes(raw.totalTime)),
       servings:    parseServings(raw.recipeYield),
-      categories:  guessCategories(raw),
+      categories:  categoriesFor([raw.name, raw.recipeCategory, raw.keywords, raw.recipeCuisine].join(' '),
+        isoMinutes(raw.totalTime) || isoMinutes(raw.cookTime)),
       ingredients: normaliseIngredients(raw.recipeIngredient || []),
       steps:       normaliseSteps(raw.recipeInstructions || []),
       emoji:       guessEmoji(raw.name || ''),
@@ -75,15 +80,8 @@ export async function onRequestPost(context) {
     return new Response(JSON.stringify(recipe), { status: 200, headers });
 
   } catch (err) {
-    return new Response(JSON.stringify({ error: 'Internal error', detail: err.message }), { status: 500, headers });
+    return new Response(JSON.stringify({ error: 'Internal error' }), { status: 500, headers });
   }
-}
-
-export async function onRequestOptions() {
-  return new Response(null, {
-    status: 204,
-    headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' },
-  });
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -100,18 +98,6 @@ function extractImage(img) {
   return img.url || img.contentUrl || null;
 }
 
-function formatDuration(iso) {
-  if (!iso) return null;
-  const m = String(iso).match(/PT(?:(\d+)H)?(?:(\d+)M)?/i);
-  if (!m) return iso;
-  const h = parseInt(m[1] || 0);
-  const mins = parseInt(m[2] || 0);
-  if (h && mins) return `${h} hr ${mins} min`;
-  if (h) return `${h} hr`;
-  if (mins) return `${mins} min`;
-  return iso;
-}
-
 function parseServings(raw) {
   if (!raw) return 4;
   const val = Array.isArray(raw) ? raw[0] : raw;
@@ -121,11 +107,18 @@ function parseServings(raw) {
 
 function normaliseIngredients(arr) {
   return arr.map(item => {
-    if (typeof item !== 'string') return { amount: '', name: String(item) };
-    const m = item.match(/^([\d½¼¾\s\-–]+(?:g|kg|ml|l|tsp|tbsp|cups?|oz|lb|x)?\s*)/i);
-    if (m && m[1].trim()) return { amount: m[1].trim(), name: item.slice(m[1].length).trim() };
-    return { amount: '', name: item.trim() };
+    const i = parseIngredient(decode(String(item).replace(/<[^>]+>/g, '')));
+    return { amount: toMetric(i.amount), name: i.name };
   }).filter(i => i.name);
+}
+
+function decode(s) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', frac12: '½', frac14: '¼', frac34: '¾', deg: '°' };
+  return String(s).replace(/&(#x?[0-9a-f]+|[a-z0-9]+);/gi, (m, e) => {
+    if (e[0] !== '#') return named[e.toLowerCase()] ?? m;
+    const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : m;
+  });
 }
 
 function normaliseSteps(arr) {
@@ -134,23 +127,7 @@ function normaliseSteps(arr) {
     if (item['@type'] === 'HowToSection') return normaliseSteps(item.itemListElement || []);
     if (item['@type'] === 'HowToStep') return [item.text || item.name || ''];
     return [item.text || item.description || String(item)];
-  }).filter(Boolean).map(s => s.replace(/<[^>]+>/g, '').trim());
-}
-
-function guessCategories(raw) {
-  const cats = [];
-  const text = [raw.name, raw.recipeCategory, raw.keywords, raw.recipeCuisine].filter(Boolean).join(' ').toLowerCase();
-  const totalMins = (() => {
-    const t = raw.totalTime || raw.cookTime || '';
-    const m = String(t).match(/PT(?:(\d+)H)?(?:(\d+)M)?/i);
-    if (!m) return 999;
-    return (parseInt(m[1]||0) * 60) + parseInt(m[2]||0);
-  })();
-  if (totalMins <= 30) cats.push('quick');
-  if (/vegan|vegetarian|veggie/.test(text)) cats.push('vegetarian');
-  if (/cake|bread|bak|pastry|biscuit|cookie|tart|pie|loaf|scone|muffin/.test(text)) cats.push('baking');
-  if (totalMins > 90) cats.push('weekend');
-  return cats;
+  }).filter(Boolean).map(s => fahrenheitToCelsius(decode(s.replace(/<[^>]+>/g, '')).trim()));
 }
 
 function guessEmoji(title) {
@@ -180,6 +157,6 @@ function guessEmoji(title) {
     [/tomato/, '🍅'],
     [/lemon|citrus/, '🍋'],
   ];
-  for (const [re, emoji] of map) if (re.test(t)) return emoji;
+  for (const [re, emoji] of map) if (new RegExp(`\\b(?:${re.source})(?:s|es)?\\b`).test(t)) return emoji;
   return '🍽';
 }
