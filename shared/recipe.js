@@ -89,3 +89,29 @@ export function repairIngredient(ing) {
   if (amount && /^[./]\d/.test(name)) return parseIngredient(amount + name);
   return null;
 }
+
+// Which words in a method step refer to which ingredient. "medium onion" is found by "onion",
+// "cloves garlic" by "garlic", as long as only one ingredient could be meant.
+const FORM_WORDS = /\s+(cubes?|granules|powder|cloves?|sauce|leaves|sprigs?)$/;
+function aliasesFor(name) {
+  const full = String(name || '').replace(/[,(].*$/, '').trim().toLowerCase();
+  const out = new Set([full]);
+  for (const base of [full, full.replace(FORM_WORDS, '')]) {
+    const words = base.split(/\s+/);
+    words.forEach((_, i) => out.add(words.slice(i).join(' ')));
+  }
+  [...out].forEach(a => out.add(a.endsWith('oes') ? a.slice(0, -2) : a.endsWith('s') ? a.slice(0, -1) : a + (a.endsWith('o') ? 'es' : 's')));
+  const generic = /^(cubes?|granules?|powders?|cloves?|sauces?|leaf|leaves|sprigs?)$/;
+  return { full, all: [...out].filter(a => a.length > 2 && !generic.test(a)) };
+}
+
+export function matchIngredients(text, ingredients) {
+  const list = ingredients.map(i => aliasesFor(i.name));
+  const owner = new Map();
+  list.forEach(({ all }, idx) => all.forEach(a => owner.set(a, owner.has(a) && owner.get(a) !== idx ? null : idx)));
+  list.forEach(({ full }, idx) => { if (full.length > 2) owner.set(full, idx); });
+  const names = [...owner].filter(([, idx]) => idx !== null).map(([a]) => a).sort((a, b) => b.length - a.length);
+  if (!names.length) return [{ text }];
+  const re = new RegExp(`\\b(${names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'gi');
+  return text.split(re).map((part, i) => i % 2 ? { text: part, idx: owner.get(part.toLowerCase()) } : { text: part });
+}

@@ -509,30 +509,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .ingredient-row:last-child { border-bottom: none; }
 .ingredient-row.checked { opacity: 0.4; }
 .ingredient-row.ing-flash { background: var(--accent-sub); border-radius: 8px; }
-.ing-link {
-  position: relative;
-  color: var(--accent); font-weight: 600; cursor: pointer;
-  border-bottom: 1px dotted var(--accent-dim);
-}
-.ing-link:hover { border-bottom-style: solid; }
-.ing-tip {
-  position: absolute; left: 50%; bottom: 100%;
-  transform: translateX(-50%) translateY(-6px);
-  background: var(--accent); color: var(--fab-text);
-  font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700;
-  padding: 4px 8px; border-radius: 6px; white-space: nowrap;
-  z-index: 20; pointer-events: none;
-  animation: tipPop 0.15s ease;
-}
-.ing-tip::after {
-  content: ''; position: absolute; top: 100%; left: 50%;
-  transform: translateX(-50%);
-  border: 4px solid transparent; border-top-color: var(--accent);
-}
-@keyframes tipPop {
-  from { opacity: 0; transform: translateX(-50%) translateY(0); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(-6px); }
-}
+.ing-link { color: var(--accent); font-weight: 600; }
 .ingredient-check {
   width: 18px; height: 18px; border-radius: 5px;
   border: 1.5px solid var(--border2); flex-shrink: 0;
@@ -905,10 +882,14 @@ button.serv-btn { font-family: inherit; }
 .cook-body { flex-direction: column; align-items: stretch; justify-content: safe center; overflow-y: auto; min-height: 0; gap: 16px; }
 .timer-btn, .cook-timers button { font: inherit; font-weight: 700; padding: 10px 14px; margin: 0 8px 8px 0; border-radius: 10px; border: 1px solid var(--tag-border); background: var(--accent-sub); color: var(--accent); cursor: pointer; }
 .cook-timers { padding: 8px 20px 0; }
-.cook-ingredients div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
-.cook-ingredients strong { color: var(--accent); white-space: nowrap; }
+.cook-ingredients div, .step-ingredients div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.cook-ingredients strong, .step-ingredients strong { color: var(--accent); white-space: nowrap; }
 #toast { z-index: 520; }
 @media (max-width: 699px) {
   .recipe-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-left: 14px; padding-right: 14px; }
   .recipe-thumb { height: 112px; }
 }
+.step-ingredients { margin-top: 10px; color: var(--text); }
+.step-ingredients:empty { display: none; }
+.step-body { padding-left: 14px; }
+.step-item.expanded .step-preview { visibility: hidden; }

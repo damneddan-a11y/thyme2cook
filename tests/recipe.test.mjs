@@ -32,3 +32,10 @@ test('repair', () => {
   assert.deepEqual(r.repairIngredient({ amount: '1', name: '/2 tsp salt' }), { amount: '1/2 tsp', name: 'salt' });
   assert.equal(r.repairIngredient({ amount: '1 l', name: 'milk' }), null);
 });
+test('step matching', () => {
+  const ings = ['parsnips, peeled', 'white potato, cubed', 'medium onion, chopped', 'cloves garlic, crushed', 'olive oil', 'runny honey', 'chicken stock cube', 'boiling water', 'chicken gravy granules', 'black pepper'].map(name => ({ name }));
+  const found = step => r.matchIngredients(step, ings).filter(p => p.idx !== undefined).map(p => p.idx);
+  assert.deepEqual(found('Place the parsnips, potato, onion and garlic in the jug.'), [0, 1, 2, 3]);
+  assert.deepEqual(found('Drizzle over the olive oil and honey.'), [4, 5]);
+  assert.deepEqual(found('Dissolve the stock cube in the water, add gravy granules and pepper.'), [6, 7, 8, 9]);
+});

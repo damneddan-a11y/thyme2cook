@@ -1,5 +1,5 @@
 // Network first, so updates show straight away; the cache is only for when there is no signal.
-const CACHE = 't2c-v1';
+const CACHE = 't2c-v2';
 const SHELL = ['/', '/styles.css', '/app.js', '/firebase.js', '/shared/recipe.js', '/shared/expose.js', '/manifest.webmanifest'];
 const OUTSIDE = ['https://www.gstatic.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
