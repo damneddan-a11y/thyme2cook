@@ -645,14 +645,14 @@ function openDetail(id) {
 
 // ticks, finished steps and open tab survive redraws
 const views = {};
-function view(id) { return views[id] ||= { ticked: new Set(), done: new Set(), open: null, tab: 'ingredients' }; }
+function view(id) { return views[id] ||= { ticked: new Set(), done: new Set(), tab: 'ingredients' }; }
 function ratioFor(r) { return (currentServings[r.id] || r.servings || 4) / (r.servings || 4); }
 
 function renderDetail(r) {
   const sv = currentServings[r.id] || r.servings || 4;
   const ratio = ratioFor(r), v = view(r.id);
   const steps = r.steps || [], ings = r.ingredients || [];
-  const current = v.open ?? steps.findIndex((_, i) => !v.done.has(i));
+  const current = steps.findIndex((_, i) => !v.done.has(i));
   const emoji = esc(r.emoji || '🍽');
   const hero = safeUrl(r.image)
     ? `<img src="${safeUrl(r.image)}" alt="${esc(r.title)}" data-emoji="${emoji}" />`
@@ -703,14 +703,15 @@ function renderDetail(r) {
         <div id="tab-method" class="detail-tab-content${on('method')}">
           <div class="pane-header">Method</div>
           ${steps.length ? `<div class="steps-list">${steps.map((s,i)=>`
-            <div class="step-item${v.done.has(i)?' done':''}${i===current?' expanded active-step':''}" id="step_${r.id}_${i}">
+            <div class="step-item${v.done.has(i)?' done':''}${v.done.has(i)?'':' expanded'}${i===current?' active-step':''}" id="step_${r.id}_${i}">
               <div class="step-header" onclick="toggleStep('${r.id}',${i})">
                 <div class="step-num">${v.done.has(i)?'✓':i+1}</div>
                 <div class="step-preview">${esc(s.slice(0,55))}${s.length>55?'…':''}</div>
                 <div class="step-chevron">▾</div>
               </div>
               <div class="step-body">
-                ${linkIngredients(s, ings, r.id)}
+                ${linkIngredients(s, ings)}
+                <div class="step-ingredients">${stepIngredients(s, r)}</div>
                 <div style="margin-top:10px">
                   <button class="step-done-btn" onclick="markStepDone(event,'${r.id}',${i})">${v.done.has(i)?'Undo':'Mark done'}</button>
                 </div>
@@ -734,39 +735,17 @@ function renderDetail(r) {
 
 function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
-// splits a step into plain and ingredient parts, longest names first, one pass
-function matchIngredients(text, ingredients) {
-  const names = ingredients
-    .map((ing, idx) => ({ idx, name: (ing.name || '').replace(/[,(].*$/, '').trim().toLowerCase() }))
-    .filter(n => n.name.length > 2)
-    .sort((a, b) => b.name.length - a.name.length);
-  if (!names.length) return [{ text }];
-  const re = new RegExp(`\\b(${names.map(n => escapeRegExp(n.name)).join('|')})\\b`, 'gi');
-  return text.split(re).map((part, i) => i % 2 ? { text: part, idx: names.find(n => n.name === part.toLowerCase()).idx } : { text: part });
-}
-function linkIngredients(text, ingredients, rid) {
-  return matchIngredients(text || '', ingredients).map(p => p.idx === undefined ? esc(p.text)
-    : `<span class="ing-link" onclick="highlightIngredient(event,'${rid}',${p.idx})">${esc(p.text)}</span>`).join('');
+function linkIngredients(text, ingredients) {
+  return matchIngredients(text || '', ingredients).map(p => p.idx === undefined ? esc(p.text) : `<span class="ing-link">${esc(p.text)}</span>`).join('');
 }
 
-function highlightIngredient(e, rid, idx) {
-  e.stopPropagation();
-  const r = recipes.find(x => x.id === rid); if (!r) return;
-  const ing = (r.ingredients||[])[idx]; if (!ing) return;
-  const sv    = currentServings[rid] || r.servings || 4;
-  const ratio = sv / (r.servings || 4);
-  const amt   = scaleAmount(ing.amount, ratio);
-  showIngredientTip(e.currentTarget, [amt, ing.name].filter(Boolean).join(' '));
-}
-
-function showIngredientTip(target, label) {
-  document.querySelectorAll('.ing-tip').forEach(t => t.remove());
-  if (!label) return;
-  const tip = document.createElement('span');
-  tip.className = 'ing-tip';
-  tip.textContent = label;
-  target.appendChild(tip);
-  setTimeout(() => tip.remove(), 1800);
+// the amounts a step needs, scaled to the chosen servings
+function stepIngredients(step, r) {
+  const used = [...new Set(matchIngredients(step, r.ingredients || []).map(p => p.idx).filter(i => i !== undefined))];
+  return used.map(i => {
+    const ing = r.ingredients[i];
+    return `<div><span>${esc(String(ing.name).replace(/,.*$/, ''))}</span><strong>${esc(scaleAmount(ing.amount, ratioFor(r)))}</strong></div>`;
+  }).join('');
 }
 
 function switchDetailTab(tab, el) {
@@ -787,7 +766,6 @@ function markStepDone(e, rid, idx) {
   e.stopPropagation();
   const v = view(rid);
   if (!v.done.delete(idx)) v.done.add(idx);
-  v.open = null;
   const r = recipes.find(x => x.id === rid);
   if (r) renderDetail(r);
 }
@@ -911,15 +889,11 @@ function startCook(id) {
 }
 function updateCookStep() {
   localStorage.setItem('cook_'+cookRecipe.id, cookStep);
-  const step = cookSteps[cookStep], ratio = ratioFor(cookRecipe);
+  const step = cookSteps[cookStep];
   document.getElementById('cookIndicator').textContent=`STEP ${cookStep+1} / ${cookSteps.length}`;
   document.getElementById('cookStep').innerHTML=esc(step)
     .replace(/(\d+\s*(?:g|kg|ml|l|tsp|tbsp|minutes?|mins?|hours?|hrs?|°C|°F)\b)/gi,'<strong>$1</strong>');
-  const used = [...new Set(matchIngredients(step, cookRecipe.ingredients||[]).map(p=>p.idx).filter(i=>i!==undefined))];
-  document.getElementById('cookIngredients').innerHTML = used.map(i => {
-    const ing = cookRecipe.ingredients[i];
-    return `<div><span>${esc(ing.name)}</span><strong>${esc(scaleAmount(ing.amount, ratio))}</strong></div>`;
-  }).join('');
+  document.getElementById('cookIngredients').innerHTML = stepIngredients(step, cookRecipe);
   document.getElementById('cookTimerButtons').innerHTML = [...step.matchAll(/(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s*(hours?|hrs?|minutes?|mins?)\b/gi)].map(m => {
     const mins = Number(m[1]) * (/^h/i.test(m[2]) ? 60 : 1);
     return `<button class="timer-btn" onclick="startTimer(${mins})">⏱ Start ${esc(m[1])} ${/^h/i.test(m[2])?'hr':'min'}</button>`;
