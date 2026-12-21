@@ -893,3 +893,11 @@ button.serv-btn { font-family: inherit; }
 .step-ingredients:empty { display: none; }
 .step-body { padding-left: 14px; }
 .step-item.expanded .step-preview { visibility: hidden; }
+.topbar .logo { flex-shrink: 0; }
+@media (max-width: 699px) {
+  .topbar { padding: 0 14px; }
+  .topbar .icon-btn.search-toggle-btn { display: none; }
+  .topbar .icon-btn, .topbar .account-btn { width: 38px; height: 38px; }
+  .tabs-mobile { padding-left: 14px; padding-right: 14px; }
+  .tabs-mobile .tab { padding-left: 10px; padding-right: 10px; }
+}
