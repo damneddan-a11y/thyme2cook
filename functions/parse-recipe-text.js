@@ -1,11 +1,12 @@
+import { verifyUser, reply } from '../lib/auth.js';
 // functions/parse-recipe-text.js
 // Cloudflare Pages Function — turns pasted recipe text into structured JSON via Gemini
 
 export async function onRequestPost(context) {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Content-Type': 'application/json',
-  };
+  const headers = { 'Content-Type': 'application/json' };
+  if (!await verifyUser(context.request, context.env)) {
+    return reply({ error: 'Please sign in again to use this' }, 401);
+  }
 
   let text;
   try {
@@ -76,9 +77,9 @@ ${text}
     if (!res.ok) {
       const err = await res.text();
       if (res.status === 429) {
-        return new Response(JSON.stringify({ error: 'Gemini rate limit hit — wait a minute and try again', detail: err }), { status: 502, headers });
+        return new Response(JSON.stringify({ error: 'Gemini rate limit hit — wait a minute and try again' }), { status: 502, headers });
       }
-      return new Response(JSON.stringify({ error: `Gemini API error (${res.status})`, detail: err }), { status: 502, headers });
+      return new Response(JSON.stringify({ error: `Gemini API error (${res.status})` }), { status: 502, headers });
     }
 
     const data = await res.json();
@@ -133,13 +134,6 @@ ${text}
     return new Response(JSON.stringify(recipe), { status: 200, headers });
 
   } catch (err) {
-    return new Response(JSON.stringify({ error: 'Internal error', detail: err.message }), { status: 500, headers });
+    return new Response(JSON.stringify({ error: 'Internal error' }), { status: 500, headers });
   }
-}
-
-export async function onRequestOptions() {
-  return new Response(null, {
-    status: 204,
-    headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' },
-  });
 }
