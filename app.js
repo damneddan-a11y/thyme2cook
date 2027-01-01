@@ -171,7 +171,7 @@ function enterApp() {
   dbReady = true;
   const q = window._query(recipesCol(), window._orderBy('addedAt', 'desc'));
   unsubscribeRecipes = window._onSnapshot(q, snap => {
-    recipes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    recipes = snap.docs.map(d => convertRecipe({ id: d.id, ...d.data() }));
     renderList();
   });
 
