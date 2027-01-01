@@ -1,5 +1,5 @@
 import { verifyUser, reply } from '../lib/auth.js';
-import { parseIngredient, toMetric, fahrenheitToCelsius, isoMinutes, formatMinutes, categoriesFor } from '../shared/recipe.js';
+import { parseIngredient, isoMinutes, formatMinutes, categoriesFor } from '../shared/recipe.js';
 // functions/scrape-recipe.js
 // Cloudflare Pages Function — scrapes JSON-LD recipe data directly from a URL
 
@@ -108,7 +108,7 @@ function parseServings(raw) {
 function normaliseIngredients(arr) {
   return arr.map(item => {
     const i = parseIngredient(decode(String(item).replace(/<[^>]+>/g, '')));
-    return { amount: toMetric(i.amount), name: i.name };
+    return i;
   }).filter(i => i.name);
 }
 
@@ -127,7 +127,7 @@ function normaliseSteps(arr) {
     if (item['@type'] === 'HowToSection') return normaliseSteps(item.itemListElement || []);
     if (item['@type'] === 'HowToStep') return [item.text || item.name || ''];
     return [item.text || item.description || String(item)];
-  }).filter(Boolean).map(s => fahrenheitToCelsius(decode(s.replace(/<[^>]+>/g, '')).trim()));
+  }).filter(Boolean).map(s => decode(s.replace(/<[^>]+>/g, '')).trim());
 }
 
 function guessEmoji(title) {

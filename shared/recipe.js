@@ -40,21 +40,6 @@ export function scaleAmount(amount, ratio) {
   });
 }
 
-const round = n => n >= 100 ? Math.round(n / 5) * 5 : Math.round(n);
-export function toMetric(amount) {
-  const m = String(amount).match(new RegExp(`^(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?\\s*(fl\\.?\\s?oz|fluid ounces?|ounces?|oz|pounds?|lbs?|cups?)\\.?$`, 'i'));
-  if (!m) return amount;
-  const u = m[3].toLowerCase();
-  const [factor, unit] = /^(fl|fluid)/.test(u) ? [29.57, 'ml'] : /^(oz|ounce)/.test(u) ? [28.35, 'g'] : /^(lb|pound)/.test(u) ? [453.6, 'g'] : [240, 'ml'];
-  const values = [m[1], m[2]].filter(Boolean).map(v => round(toNumber(v) * factor));
-  return values.join('-') + unit;
-}
-
-export function fahrenheitToCelsius(step) {
-  return String(step).replace(/(\d{3})\s*(?:°\s*F\b|degrees?\s+F(?:ahrenheit)?\b|F\b)/g,
-    (_, f) => `${Math.round((f - 32) * 5 / 9 / 5) * 5}°C`);
-}
-
 // ISO 8601 durations ("P0DT1H30M") to minutes, null if unknown
 export function isoMinutes(iso) {
   const m = String(iso || '').match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/i);

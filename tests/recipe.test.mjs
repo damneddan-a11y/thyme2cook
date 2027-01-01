@@ -17,11 +17,7 @@ test('scaling', () => {
   assert.equal(r.scaleAmount('200g', 1.5), '300g');
   assert.equal(r.scaleAmount('1 tsp', 0.5), '½ tsp');
 });
-test('metric, times, tags', () => {
-  assert.equal(r.toMetric('1 lb'), '455g');
-  assert.equal(r.toMetric('2 cups'), '480ml');
-  assert.equal(r.toMetric('200g'), '200g');
-  assert.equal(r.fahrenheitToCelsius('Heat to 350°F.'), 'Heat to 175°C.');
+test('times, tags', () => {
   assert.equal(r.formatMinutes(r.isoMinutes('P0DT1H30M')), '1 hr 30 min');
   assert.deepEqual(r.categoriesFor('Beef stew', null), []);
   assert.deepEqual(r.categoriesFor('A piece to start', 20), ['quick']);
